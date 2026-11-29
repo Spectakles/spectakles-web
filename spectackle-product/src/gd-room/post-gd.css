@@ -179,6 +179,18 @@
   object-fit: cover;
 }
 
+.post-gd-avatar-initials {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #eaf2e8;
+  color: #166534;
+  font-size: 9px;
+  font-weight: 700;
+}
+
 .post-gd-avatar-chip.is-you {
   background: #eaf2e8;
   border-color: #bbf7d0;
@@ -458,4 +470,18 @@
 .post-gd-btn-primary:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+@keyframes pulseDotGreen {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.65; transform: scale(0.9); }
+}
+
+.animate-fadeIn {
+  animation: fadeIn 0.3s ease-out;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
 }

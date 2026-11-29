@@ -20,7 +20,7 @@ type RoomProps = {
   microphone: ReturnType<typeof useMicrophoneTest>; status: ConnectionStatus; clock: string;
   preparationSeconds: number; durationSeconds: number; notes: string; onNotes: (value: string) => void;
   captionsOn: boolean; onCaptions: () => void; captionStatus: string; humanCaption: string;
-  canStart: boolean; onStart: () => void; onReady: () => void; onEnd: () => void; onLeave: () => void;
+  canStart: boolean; onStart: () => void; onStartFromStepper?: () => void; onReady: () => void; onEnd: () => void; onLeave: () => void;
   onOpenStepper?: () => void;
 };
 
@@ -185,7 +185,7 @@ export default function DiscussionRoom(room: RoomProps) {
         canStart={room.canStart}
         onStartGD={() => {
           setForceShowStepper(false);
-          room.onStart();
+          (room.onStartFromStepper ?? room.onStart)();
         }}
         onLeave={() => {
           setForceShowStepper(false);

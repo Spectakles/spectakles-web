@@ -34,6 +34,8 @@ function sourceModule(path) {
 
 
 const { default: DiscussionRoom } = sourceModule(resolve(root, 'src/gd-room/DiscussionRoom.tsx'));
+const { default: PreGDStepper } = sourceModule(resolve(root, 'src/gd-room/PreGDStepper.tsx'));
+const { default: PostGDScreen } = sourceModule(resolve(root, 'src/gd-room/PostGDScreen.tsx'));
 const { isSpeaking } = sourceModule(resolve(root, 'src/gd-room/room-model.ts'));
 const participants = [
   { id: 'arjun', name: 'Arjun', role: 'Analyst', color: 'lavender' },
@@ -107,4 +109,51 @@ test('curated AI portraits preserve explicit AI labels and unknown participants 
   const unknown = render(fixture('idle', { participants: [{ id: 'new-person', name: 'New participant', role: 'Analyst', color: 'mint' }] }));
   assert.doesNotMatch(unknown, /meet-portrait/);
   assert.ok(unknown.includes('NP'));
+});
+
+test('pre-GD stepper renders welcome flow and hardware checklist', () => {
+  const props = fixture('idle');
+  const html = renderToStaticMarkup(createElement(PreGDStepper, {
+    participants: props.participants,
+    topic: props.topic,
+    notes: 'My opening note',
+    onNotes() {},
+    microphone: props.microphone,
+    status: 'online',
+    canStart: true,
+    onStartGD() {},
+    onLeave() {},
+    durationSeconds: 600,
+  }));
+  assert.match(html, /Welcome to the/);
+  assert.match(html, /AI: boon or bane/);
+  assert.match(html, /Get Started/);
+  assert.match(html, /Back to Workspace/);
+});
+
+test('post-GD screen uses initials fallback for unknown participants and surfaces error reason', () => {
+  const html = renderToStaticMarkup(createElement(PostGDScreen, {
+    topic: 'AI: boon or bane',
+    participants: [
+      { id: 'arjun', name: 'Arjun', role: 'Analyst', color: 'lavender' },
+      { id: 'custom-bot', name: 'New panelist', role: 'Critic', color: 'mint' },
+      { id: 'user', name: 'Jay', role: 'You', color: 'yellow' },
+    ],
+    notes: 'Private note text',
+    transcript: [{ speaker: 'user', text: 'Hello panel' }],
+    endReason: 'Connection lost. Recordings already received are saved.',
+    isError: true,
+    errorMessage: '',
+    sessionUrl: '',
+    canStart: true,
+    onStart() {},
+    onLeave() {},
+  }));
+  assert.match(html, /src="\/gd-avatars\/arjun-v3\.jpg"/);
+  assert.match(html, /post-gd-avatar-initials/);
+  assert.ok(html.includes('NP'));
+  assert.doesNotMatch(html, /<img[^>]*alt="New panelist"/);
+  assert.match(html, /Connection lost\. Recordings already received are saved\./);
+  assert.match(html, /Private note text/);
+  assert.match(html, /Hello panel/);
 });

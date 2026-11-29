@@ -855,6 +855,18 @@
   object-fit: cover;
 }
 
+.pgd-avatar-initials {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #eaf2e8;
+  color: #166534;
+  font-size: 9px;
+  font-weight: 700;
+}
+
 .pgd-avatar-chip.is-you {
   background: #eaf2e8;
   border-color: #bbf7d0;

@@ -52,8 +52,10 @@ export default function GD({ acquireStream, recognitionCreate }: {
   const inRoom = location.pathname === '/gd/dev';
   const status = useBackendStatus();
   const microphoneStop = useRef<() => void>(() => {});
+  const pendingStart = useRef(false);
+  const wasInRoom = useRef(inRoom);
   const discussion = useDiscussion(inRoom, () => microphoneStop.current());
-  const microphone = useMicrophoneTest(inRoom, {
+  const microphone = useMicrophoneTest(true, {
     boundary: discussion.boundary, stop: discussion.micStopped, input: discussion.input,
   }, () => ['idle', 'ended', 'error'].includes(discussion.state.phase) || discussion.acceptsRecording(), acquireStream, platform.token);
   microphoneStop.current = () => { void microphone.stop(); };
@@ -80,7 +82,14 @@ export default function GD({ acquireStream, recognitionCreate }: {
   const audioRef = useRef({ microphone, discussion });
   audioRef.current = { microphone, discussion };
 
-  useEffect(() => { if (!inRoom) { setHumanCaption(''); } }, [inRoom]);
+  useEffect(() => {
+    if (wasInRoom.current && !inRoom) {
+      pendingStart.current = false;
+      setNotes('');
+      setHumanCaption('');
+    }
+    wasInRoom.current = inRoom;
+  }, [inRoom]);
 
   useEffect(() => {
     const timer = window.setInterval(() => setTick(value => value + 1), 250);
@@ -112,13 +121,28 @@ export default function GD({ acquireStream, recognitionCreate }: {
 
   const canStart = ['idle', 'ended', 'error'].includes(phase) && ['idle', 'error'].includes(microphone.snapshot.phase)
     && !microphone.permission.busy && status === 'online';
-  const start = () => {
-    if (!canStart) {
-      if (!inRoom) navigate('/gd/dev');
+
+  useEffect(() => {
+    if (!inRoom || !pendingStart.current) return;
+    if (status === 'offline') {
+      pendingStart.current = false;
       return;
     }
+    if (!canStart) return;
+    pendingStart.current = false;
     setHumanCaption('');
-    if (!inRoom) navigate('/gd/dev');
+    audioRef.current.discussion.start(async () => await audioRef.current.microphone.start());
+  }, [inRoom, status, canStart]);
+
+  const start = (preserveNotes = false) => {
+    if (!inRoom) {
+      pendingStart.current = status === 'online';
+      navigate('/gd/dev');
+      return;
+    }
+    if (!canStart) return;
+    if (!preserveNotes) setNotes('');
+    setHumanCaption('');
     discussion.start(async () => await microphone.start());
   };
 
@@ -132,7 +156,7 @@ export default function GD({ acquireStream, recognitionCreate }: {
         microphone={microphone}
         status={status}
         canStart={canStart}
-        onStartGD={start}
+        onStartGD={() => start(true)}
         onLeave={() => navigate(platform.status?.enabled ? '/workspace' : '/')}
         preparationSeconds={prepSeconds}
         durationSeconds={durationSeconds}
@@ -143,7 +167,8 @@ export default function GD({ acquireStream, recognitionCreate }: {
   return <DiscussionRoom participants={participants} topic={topic} state={discussion.state} live={discussion.live}
     microphone={microphone} status={status} clock={clock} preparationSeconds={prepSeconds} durationSeconds={durationSeconds}
     notes={notes} onNotes={setNotes} captionsOn={captionsOn} onCaptions={() => setCaptionsOn(value => !value)}
-    captionStatus={captionStatus} humanCaption={humanCaption} canStart={canStart} onStart={start}
+    captionStatus={captionStatus} humanCaption={humanCaption} canStart={canStart} onStart={() => start(false)}
+    onStartFromStepper={() => start(true)}
     onReady={discussion.ready} onEnd={() => discussion.end()}
     onLeave={() => navigate(platform.status?.enabled ? '/workspace' : '/')} />;
 }

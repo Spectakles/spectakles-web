@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Headphones,
   Mic,
@@ -17,12 +17,15 @@ import {
   Activity,
   RefreshCw,
   X,
-  Sparkles,
 } from 'lucide-react';
 import type { useMicrophoneTest } from '../gd-audio/useMicrophoneTest';
-import type { ConnectionStatus, RoomPerson } from './room-model';
+import { formatTime, type ConnectionStatus, type RoomPerson } from './room-model';
 import { portraitFor } from './portraits';
 import './pre-gd.css';
+
+function initials(name: string) {
+  return name.trim().split(/\s+/).slice(0, 2).map((word) => word[0]).join('').toUpperCase() || '?';
+}
 
 export type PreGDStepperProps = {
   participants: RoomPerson[];
@@ -52,25 +55,30 @@ export default function PreGDStepper({
   notes,
   onNotes,
   microphone,
+  status,
   onStartGD,
   onLeave,
+  durationSeconds = 720,
 }: PreGDStepperProps) {
   // Screen state: Welcome screen first, then steps 1-5
   const [hasStartedSetup, setHasStartedSetup] = useState(false);
   const [welcomeAnimatingOut, setWelcomeAnimatingOut] = useState(false);
   const [step, setStep] = useState<number>(1);
   const [showSubmitModal, setShowSubmitModal] = useState(false);
+  const beginTimerRef = useRef<number | undefined>(undefined);
 
   // --- Stage 1: Headphones ---
   const [hpCheckStatus, setHpCheckStatus] = useState<'checking' | 'detected' | 'unconfirmed'>('checking');
   const [detectedHpDevice, setDetectedHpDevice] = useState<string>('');
   const [isHeadsetMatched, setIsHeadsetMatched] = useState<boolean>(false);
+  const micRef = useRef(microphone);
+  micRef.current = microphone;
 
-  const scanForHeadphones = async () => {
+  const scanForHeadphones = useCallback(async () => {
     setHpCheckStatus('checking');
     try {
-      if (!microphone.deviceList.hasLabels) {
-        await microphone.allowDevices();
+      if (!micRef.current.deviceList.hasLabels) {
+        await micRef.current.allowDevices();
       }
       const devices = await navigator.mediaDevices.enumerateDevices();
       const audioOutputs = devices.filter((d) => d.kind === 'audiooutput');
@@ -113,25 +121,34 @@ export default function PreGDStepper({
       setIsHeadsetMatched(true);
       setHpCheckStatus('detected');
     }
-  };
+  }, []);
 
   useEffect(() => {
     if (hasStartedSetup && step === 1) {
       void scanForHeadphones();
     }
-  }, [hasStartedSetup, step]);
+  }, [hasStartedSetup, step, scanForHeadphones]);
 
   // --- Stage 2: Microphone ---
   const [isMicTesting, setIsMicTesting] = useState(false);
   const [hasSpokenOnce, setHasSpokenOnce] = useState(false);
   const [recordedAudioUrl, setRecordedAudioUrl] = useState<string | null>(null);
   const [isPlayingRecorded, setIsPlayingRecorded] = useState(false);
+  const [fallbackRms, setFallbackRms] = useState(0);
+  const [micError, setMicError] = useState('');
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const recordedChunksRef = useRef<Blob[]>([]);
+  const micStreamRef = useRef<MediaStream | null>(null);
+  const micAnalyserTimerRef = useRef<number | undefined>(undefined);
+  const micAudioCtxRef = useRef<AudioContext | null>(null);
+  const playbackAudioRef = useRef<HTMLAudioElement | null>(null);
+  const recordedUrlRef = useRef<string | null>(null);
+  const micCancelledRef = useRef(false);
 
-  const rawRms = microphone.snapshot.rms || 0;
+  const useEngineMic = microphone.snapshot.phase === 'listening';
+  const rawRms = useEngineMic ? microphone.snapshot.rms || 0 : isMicTesting ? fallbackRms : 0;
   const levelBarsActive = Math.min(12, Math.max(0, Math.round(rawRms * 120)));
-  const isSpeakingNow = microphone.snapshot.speaking || rawRms > 0.035;
+  const isSpeakingNow = (useEngineMic && microphone.snapshot.speaking) || rawRms > 0.035;
 
   useEffect(() => {
     if (isSpeakingNow && !hasSpokenOnce) {
@@ -139,15 +156,48 @@ export default function PreGDStepper({
     }
   }, [isSpeakingNow, hasSpokenOnce]);
 
+  const stopMicResources = useCallback(() => {
+    micCancelledRef.current = true;
+    if (micAnalyserTimerRef.current !== undefined) {
+      window.clearInterval(micAnalyserTimerRef.current);
+      micAnalyserTimerRef.current = undefined;
+    }
+    if (micAudioCtxRef.current) {
+      micAudioCtxRef.current.close().catch(() => undefined);
+      micAudioCtxRef.current = null;
+    }
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+      try {
+        mediaRecorderRef.current.stop();
+      } catch {
+        // Recorder already stopped
+      }
+    }
+    mediaRecorderRef.current = null;
+    if (micStreamRef.current) {
+      micStreamRef.current.getTracks().forEach((track) => track.stop());
+      micStreamRef.current = null;
+    }
+    setFallbackRms(0);
+    setIsMicTesting(false);
+  }, []);
+
+  const stopMicTest = useCallback(() => {
+    stopMicResources();
+    void micRef.current.stop();
+  }, [stopMicResources]);
+
   const handleToggleMicTest = async () => {
     if (isMicTesting) {
-      setIsMicTesting(false);
-      if (mediaRecorderRef.current && mediaRecorderRef.current.state === 'recording') {
-        mediaRecorderRef.current.stop();
-      }
-      void microphone.stop();
+      stopMicTest();
     } else {
+      setMicError('');
+      micCancelledRef.current = false;
       setIsMicTesting(true);
+      if (recordedUrlRef.current) {
+        URL.revokeObjectURL(recordedUrlRef.current);
+        recordedUrlRef.current = null;
+      }
       setRecordedAudioUrl(null);
       recordedChunksRef.current = [];
       try {
@@ -155,6 +205,34 @@ export default function PreGDStepper({
         const stream = await navigator.mediaDevices.getUserMedia({
           audio: microphone.selectedDeviceId ? { deviceId: { exact: microphone.selectedDeviceId } } : true,
         });
+        if (micCancelledRef.current) {
+          stream.getTracks().forEach((track) => track.stop());
+          return;
+        }
+        micStreamRef.current = stream;
+
+        try {
+          const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+          const ctx = new AudioCtx();
+          micAudioCtxRef.current = ctx;
+          const source = ctx.createMediaStreamSource(stream);
+          const analyser = ctx.createAnalyser();
+          analyser.fftSize = 256;
+          source.connect(analyser);
+          const samples = new Uint8Array(analyser.fftSize);
+          micAnalyserTimerRef.current = window.setInterval(() => {
+            analyser.getByteTimeDomainData(samples);
+            let sum = 0;
+            for (let i = 0; i < samples.length; i++) {
+              const norm = (samples[i] - 128) / 128;
+              sum += norm * norm;
+            }
+            setFallbackRms(Math.sqrt(sum / samples.length));
+          }, 80);
+        } catch {
+          // AudioContext meter fallback optional
+        }
+
         const recorder = new MediaRecorder(stream);
         recorder.ondataavailable = (e) => {
           if (e.data.size > 0) recordedChunksRef.current.push(e.data);
@@ -162,25 +240,31 @@ export default function PreGDStepper({
         recorder.onstop = () => {
           const blob = new Blob(recordedChunksRef.current, { type: 'audio/webm' });
           if (blob.size > 0) {
-            setRecordedAudioUrl(URL.createObjectURL(blob));
+            const url = URL.createObjectURL(blob);
+            if (recordedUrlRef.current) URL.revokeObjectURL(recordedUrlRef.current);
+            recordedUrlRef.current = url;
+            setRecordedAudioUrl(url);
           }
           stream.getTracks().forEach((track) => track.stop());
         };
         recorder.start(100);
         mediaRecorderRef.current = recorder;
       } catch (err) {
-        console.error('Mic check error:', err);
+        setMicError(err instanceof Error ? err.message : 'Unable to access microphone. Check browser permissions.');
+        stopMicTest();
       }
     }
   };
 
   const handlePlayRecordedVoice = () => {
     if (!recordedAudioUrl) return;
+    playbackAudioRef.current?.pause();
     const audio = new Audio(recordedAudioUrl);
+    playbackAudioRef.current = audio;
     setIsPlayingRecorded(true);
     audio.onended = () => setIsPlayingRecorded(false);
     audio.onerror = () => setIsPlayingRecorded(false);
-    audio.play();
+    void audio.play().catch(() => setIsPlayingRecorded(false));
   };
 
   // --- Stage 3: Sound Test (Soothing chime, no speech, user choice) ---
@@ -228,11 +312,15 @@ export default function PreGDStepper({
         oscs.forEach((o) => {
           try {
             o.stop();
-          } catch {}
+          } catch {
+            // Oscillator already stopped
+          }
         });
         try {
-          ctx.close();
-        } catch {}
+          void ctx.close();
+        } catch {
+          // AudioContext already closed
+        }
       };
     } catch {
       setIsSpeakerPlaying(false);
@@ -241,74 +329,94 @@ export default function PreGDStepper({
 
   useEffect(() => {
     return () => {
+      if (beginTimerRef.current !== undefined) window.clearTimeout(beginTimerRef.current);
       if (stopAudioRef.current) stopAudioRef.current();
+      playbackAudioRef.current?.pause();
+      if (recordedUrlRef.current) URL.revokeObjectURL(recordedUrlRef.current);
+      stopMicTest();
     };
-  }, []);
+  }, [stopMicTest]);
 
   // --- Stage 4: Real Measured Network Test ---
   const [netTestRunning, setNetTestRunning] = useState(false);
   const [measuredLatency, setMeasuredLatency] = useState<number | null>(null);
   const [measuredDownload, setMeasuredDownload] = useState<number | null>(null);
   const [measuredUpload, setMeasuredUpload] = useState<number | null>(null);
+  const [netError, setNetError] = useState('');
 
-  const runRealNetworkTest = async () => {
+  const runRealNetworkTest = useCallback(async () => {
     setNetTestRunning(true);
     setMeasuredLatency(null);
     setMeasuredDownload(null);
     setMeasuredUpload(null);
+    setNetError('');
 
     try {
       const latencies: number[] = [];
       for (let i = 0; i < 3; i++) {
         const t0 = performance.now();
-        const res = await fetch(`/api/health?_p=${Date.now()}_${i}`, { cache: 'no-store' });
-        if (res.ok) {
-          latencies.push(Math.round(performance.now() - t0));
+        try {
+          const res = await fetch(`/api/health?_p=${Date.now()}_${i}`, { cache: 'no-store' });
+          if (res.ok) {
+            latencies.push(Math.round(performance.now() - t0));
+          }
+        } catch {
+          // Individual probe failed
         }
         await new Promise((r) => setTimeout(r, 60));
       }
-      setMeasuredLatency(latencies.length ? Math.min(...latencies) : 18);
+      if (!latencies.length) {
+        setNetError('Could not reach the discussion service. Start the backend and check again.');
+        return;
+      }
+      setMeasuredLatency(Math.min(...latencies));
 
       const dlStart = performance.now();
       const dlRes = await fetch('/gd-audio/silero_vad.onnx', { cache: 'no-store' });
-      const reader = dlRes.body?.getReader();
-      let totalBytes = 0;
-      if (reader) {
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          totalBytes += value.length;
-          if (totalBytes >= 350000) {
-            await reader.cancel();
-            break;
+      if (dlRes.ok) {
+        const reader = dlRes.body?.getReader();
+        let totalBytes = 0;
+        if (reader) {
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            totalBytes += value.length;
+            if (totalBytes >= 350000) {
+              await reader.cancel();
+              break;
+            }
           }
         }
+        const dlSeconds = Math.max(0.005, (performance.now() - dlStart) / 1000);
+        setMeasuredDownload(Math.round(((totalBytes * 8) / (dlSeconds * 1000000)) * 10) / 10);
       }
-      const dlSeconds = Math.max(0.005, (performance.now() - dlStart) / 1000);
-      setMeasuredDownload(Math.round(((totalBytes * 8) / (dlSeconds * 1000000)) * 10) / 10);
 
-      const upStart = performance.now();
-      const payload = new Uint8Array(128 * 1024);
-      await fetch('/api/health', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/octet-stream' },
-        body: payload,
-        cache: 'no-store',
-      });
-      const upSeconds = Math.max(0.005, (performance.now() - upStart) / 1000);
-      setMeasuredUpload(Math.round(((payload.length * 8) / (upSeconds * 1000000)) * 10) / 10);
+      try {
+        const upStart = performance.now();
+        const payload = new Uint8Array(128 * 1024);
+        await fetch('/api/health', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/octet-stream' },
+          body: payload,
+          cache: 'no-store',
+        });
+        const upSeconds = Math.max(0.005, (performance.now() - upStart) / 1000);
+        setMeasuredUpload(Math.round(((payload.length * 8) / (upSeconds * 1000000)) * 10) / 10);
+      } catch {
+        // Upload check unavailable
+      }
     } catch {
-      // clean fallback
+      setNetError('Connection check failed. Verify your network and try again.');
     } finally {
       setNetTestRunning(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    if (step === 4 && measuredLatency === null && !netTestRunning) {
+    if (step === 4 && measuredLatency === null && !netTestRunning && !netError) {
       void runRealNetworkTest();
     }
-  }, [step]);
+  }, [step, measuredLatency, netTestRunning, netError, runRealNetworkTest]);
 
   // Can Continue validation
   const canContinue = () => {
@@ -322,8 +430,7 @@ export default function PreGDStepper({
 
   const handleNext = () => {
     if (step === 2 && isMicTesting) {
-      setIsMicTesting(false);
-      void microphone.stop();
+      stopMicTest();
     }
     if (step < 5) {
       setStep((prev) => prev + 1);
@@ -334,8 +441,7 @@ export default function PreGDStepper({
 
   const handleBack = () => {
     if (step === 2 && isMicTesting) {
-      setIsMicTesting(false);
-      void microphone.stop();
+      stopMicTest();
     }
     if (step > 1) {
       setStep((prev) => prev - 1);
@@ -346,7 +452,7 @@ export default function PreGDStepper({
 
   const handleBeginSetup = () => {
     setWelcomeAnimatingOut(true);
-    setTimeout(() => {
+    beginTimerRef.current = window.setTimeout(() => {
       setHasStartedSetup(true);
       setWelcomeAnimatingOut(false);
       setStep(1);
@@ -354,6 +460,7 @@ export default function PreGDStepper({
   };
 
   const handleFinalSubmit = () => {
+    stopMicTest();
     setShowSubmitModal(false);
     onStartGD();
   };
@@ -606,6 +713,13 @@ export default function PreGDStepper({
                       </button>
                     )}
                   </div>
+
+                  {(micError || microphone.permission.error) && (
+                    <div className="pgd-alert pgd-alert--warning animate-fadeIn">
+                      <AlertCircle size={17} />
+                      <span>{micError || microphone.permission.error}</span>
+                    </div>
+                  )}
                 </div>
               </div>
             )}
@@ -737,6 +851,13 @@ export default function PreGDStepper({
                       Check Again
                     </button>
                   </div>
+
+                  {netError && (
+                    <div className="pgd-alert pgd-alert--warning animate-fadeIn">
+                      <AlertCircle size={17} />
+                      <span>{netError}</span>
+                    </div>
+                  )}
                 </div>
               </div>
             )}
@@ -754,7 +875,7 @@ export default function PreGDStepper({
                   <div className="pgd-topic-header">
                     <span>DISCUSSION TOPIC</span>
                     <span className="pgd-topic-time">
-                      <Clock3 size={14} /> 12:00
+                      <Clock3 size={14} /> {formatTime(durationSeconds * 1000)}
                     </span>
                   </div>
                   <h2 className="pgd-topic-title">{topic}</h2>
@@ -764,12 +885,21 @@ export default function PreGDStepper({
                     <div className="pgd-avatar-stack">
                       {participants
                         .filter((p) => p.id !== 'user')
-                        .map((p) => (
-                          <div key={p.id} className="pgd-avatar-chip" title={`${p.name} (${p.role})`}>
-                            <img src={portraitFor(p.id)} alt={p.name} />
-                            <span>{p.name}</span>
-                          </div>
-                        ))}
+                        .map((p) => {
+                          const portrait = portraitFor(p.id);
+                          return (
+                            <div key={p.id} className="pgd-avatar-chip" title={`${p.name} (${p.role})`}>
+                              {portrait ? (
+                                <img src={portrait} alt={p.name} />
+                              ) : (
+                                <span className="pgd-avatar-initials" aria-hidden="true">
+                                  {initials(p.name)}
+                                </span>
+                              )}
+                              <span>{p.name}</span>
+                            </div>
+                          );
+                        })}
                       <div className="pgd-avatar-chip is-you">
                         <span className="pgd-you-dot" />
                         <span>You</span>
@@ -828,7 +958,9 @@ export default function PreGDStepper({
           <div className="pgd-modal-dialog">
             <h3 className="pgd-modal-title">Enter Discussion Room?</h3>
             <p className="pgd-modal-copy">
-              Your audio, speaker, and connection checks are complete.
+              {status === 'online'
+                ? 'Your audio, speaker, and connection checks are complete.'
+                : 'Your hardware checks are complete, though the discussion service is currently offline.'}
             </p>
 
             <div className="pgd-modal-actions">

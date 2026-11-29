@@ -1,20 +1,21 @@
-import React, { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ArrowRight,
   Check,
-  Clock3,
   Copy,
   Download,
-  FileText,
   MessageSquareQuote,
   NotebookPen,
-  Users,
   WifiOff,
 } from 'lucide-react';
 import { portraitFor } from './portraits';
 import { ApiDownload } from '../platform/ProtectedMedia';
 import type { RoomPerson } from './room-model';
 import './post-gd.css';
+
+function initials(name: string) {
+  return name.trim().split(/\s+/).slice(0, 2).map((word) => word[0]).join('').toUpperCase() || '?';
+}
 
 interface PostGDScreenProps {
   topic: string;
@@ -45,6 +46,13 @@ export default function PostGDScreen({
 }: PostGDScreenProps) {
   const [copied, setCopied] = useState(false);
   const [showFullTranscript, setShowFullTranscript] = useState(false);
+  const copyTimer = useRef<number | undefined>(undefined);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimer.current !== undefined) window.clearTimeout(copyTimer.current);
+    };
+  }, []);
 
   const userTurns = transcript.filter((t) => t.speaker === 'user');
   const userTurnCount = userTurns.length;
@@ -55,9 +63,10 @@ export default function PostGDScreen({
     try {
       await navigator.clipboard.writeText(notes);
       setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      if (copyTimer.current !== undefined) window.clearTimeout(copyTimer.current);
+      copyTimer.current = window.setTimeout(() => setCopied(false), 2000);
     } catch {
-      // Fallback
+      // Clipboard unavailable in this context
     }
   };
 
@@ -100,7 +109,7 @@ export default function PostGDScreen({
             </h1>
             <p className="post-gd-subtitle">
               {isError
-                ? errorMessage || 'Connection was interrupted. You can start a fresh round anytime.'
+                ? errorMessage || endReason || 'Connection was interrupted. You can start a fresh round anytime.'
                 : endReason || 'Your contributions and private notes are safely saved.'}
             </p>
           </div>
@@ -115,12 +124,21 @@ export default function PostGDScreen({
             <div className="post-gd-panel-row">
               <span className="post-gd-panel-label">Panel:</span>
               <div className="post-gd-avatar-stack">
-                {otherParticipants.map((p) => (
-                  <div key={p.id} className="post-gd-avatar-chip" title={`${p.name} (${p.role})`}>
-                    <img src={portraitFor(p.id)} alt={p.name} />
-                    <span>{p.name}</span>
-                  </div>
-                ))}
+                {otherParticipants.map((p) => {
+                  const portrait = portraitFor(p.id);
+                  return (
+                    <div key={p.id} className="post-gd-avatar-chip" title={`${p.name} (${p.role})`}>
+                      {portrait ? (
+                        <img src={portrait} alt={p.name} />
+                      ) : (
+                        <span className="post-gd-avatar-initials" aria-hidden="true">
+                          {initials(p.name)}
+                        </span>
+                      )}
+                      <span>{p.name}</span>
+                    </div>
+                  );
+                })}
                 <div className="post-gd-avatar-chip is-you">
                   <span className="post-gd-you-dot" />
                   <span>You</span>
