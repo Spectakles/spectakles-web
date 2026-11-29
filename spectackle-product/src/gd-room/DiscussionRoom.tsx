@@ -207,6 +207,7 @@ export default function DiscussionRoom(room: RoomProps) {
         isError={phase === 'error'}
         errorMessage={room.live.message}
         sessionUrl={room.live.sessionUrl}
+        durationSeconds={room.durationSeconds}
         canStart={room.canStart}
         onStart={room.onStart}
         onLeave={room.onLeave}

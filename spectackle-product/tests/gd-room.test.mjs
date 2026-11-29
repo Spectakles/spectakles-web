@@ -150,10 +150,40 @@ test('post-GD screen uses initials fallback for unknown participants and surface
     onLeave() {},
   }));
   assert.match(html, /src="\/gd-avatars\/arjun-v3\.jpg"/);
-  assert.match(html, /post-gd-avatar-initials/);
+  assert.match(html, /pgd-hero-avatar-initials/);
   assert.ok(html.includes('NP'));
   assert.doesNotMatch(html, /<img[^>]*alt="New panelist"/);
   assert.match(html, /Connection lost\. Recordings already received are saved\./);
   assert.match(html, /Private note text/);
   assert.match(html, /Hello panel/);
+  assert.doesNotMatch(html, /Total GD Score/);
+});
+
+test('post-GD screen keeps empty live sessions empty and renders Total GD Score in preview', () => {
+  const base = {
+    topic: 'Should internships be mandatory?',
+    participants: [
+      { id: 'arjun', name: 'Arjun', role: 'Analyst', color: 'lavender' },
+      { id: 'user', name: 'Jay', role: 'You', color: 'yellow' },
+    ],
+    notes: '',
+    transcript: [],
+    endReason: 'Round finished.',
+    isError: false,
+    durationSeconds: 600,
+    canStart: true,
+    onStart() {},
+    onLeave() {},
+  };
+  const realEmpty = renderToStaticMarkup(createElement(PostGDScreen, base));
+  assert.match(realEmpty, /10:00 Round/);
+  assert.match(realEmpty, /2 Debaters/);
+  assert.match(realEmpty, /No notes were recorded during this discussion session\./);
+  assert.match(realEmpty, /0m 0s/);
+  assert.doesNotMatch(realEmpty, /Framework: Disruption vs Augmentation/);
+
+  const previewHtml = renderToStaticMarkup(createElement(PostGDScreen, { ...base, preview: true }));
+  assert.match(previewHtml, /Total GD Score/);
+  assert.match(previewHtml, /4\.5/);
+  assert.match(previewHtml, /Framework: Disruption vs Augmentation/);
 });

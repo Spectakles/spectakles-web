@@ -6,6 +6,7 @@ import {
   Route,
   Routes,
   useLocation,
+  useNavigate,
 } from "react-router-dom";
 import Layout from "./components/Layout";
 import Home from "./pages/Home";
@@ -22,6 +23,32 @@ const SessionReport = lazy(() => import("./pages/SessionReport"));
 const AccountHelp = lazy(() => import("./pages/AccountHelp"));
 const JoinInstitution = lazy(() => import("./pages/JoinInstitution"));
 const GD = lazy(() => import("./pages/GD"));
+const PostGDScreen = lazy(() => import("./gd-room/PostGDScreen"));
+
+function PostGDPreview() {
+  const navigate = useNavigate();
+  return (
+    <PostGDScreen
+      topic="The Impact of Artificial Intelligence on Modern Workplaces"
+      participants={[
+        { id: 'arjun', name: 'Arjun', role: 'Analyst', color: 'lavender' },
+        { id: 'sahil', name: 'Sahil', role: 'Problem solver', color: 'peach' },
+        { id: 'meera', name: 'Meera', role: 'Strategic thinker', color: 'mint' },
+        { id: 'user', name: 'Jay (You)', role: 'You', color: 'forest' },
+      ]}
+      notes={
+        "• Framework: Disruption vs Augmentation\n• Key catalyst: Lower barrier for SMEs via open weights\n• Human-in-the-loop governance for compliance\n• Up-skilling pipelines as primary mitigating factor"
+      }
+      transcript={[]}
+      endReason="Discussion completed."
+      isError={false}
+      preview={true}
+      canStart={true}
+      onStart={() => navigate('/gd')}
+      onLeave={() => navigate('/workspace')}
+    />
+  );
+}
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -76,6 +103,7 @@ export default function App() {
             <Route path="/verify-email" element={<AccountHelp verification />} />
             <Route path="/gd" element={<GDRoute />} />
             <Route path="/gd/dev" element={<GDRoute />} />
+            <Route path="/gd/post" element={<PostGDPreview />} />
           </Route>
         </Routes>
       </Suspense>
