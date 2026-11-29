@@ -1,24 +1,130 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { usePlatform } from '../platform/context';
 
-const skills: Record<string, string> = {
+const skills = {
   relevance: 'Relevance', reasoning: 'Reasoning', collaboration: 'Collaboration', delivery: 'Delivery',
 };
+type Skill = keyof typeof skills;
+const skillOrder = Object.keys(skills) as Skill[];
+const scale = [1, 2, 3, 4, 5];
 
+type SkillReview = { skill: Skill; score: number; finding: string; next_step: string };
 type Review = {
+  status?: 'scored' | 'insufficient_evidence';
   summary: string;
   overall_score: number | null;
-  skills: { skill: string; score: number; finding: string; next_step: string }[];
+  skills: SkillReview[];
   limitations: string[];
 };
+const terminalMessages = {
+  uncertain: 'We couldn’t confirm your review. Contact the Spectakles team for help.',
+  failed: 'We couldn’t prepare a review for this discussion.',
+  expired: 'The discussion evidence expired before a review could be prepared.',
+  unavailable: 'No review is available for this discussion.',
+};
+type ReviewResponse =
+  | { status: 'ready'; review: Review | null }
+  | { status: 'pending' | keyof typeof terminalMessages };
 type ReviewState =
   | { status: 'ready'; review: Review }
-  | { status: 'pending' | 'uncertain' | 'failed' | 'expired' | 'unavailable' | 'error' };
+  | { status: 'loading' | 'pending' | 'error' | keyof typeof terminalMessages };
 
-export default function RunnerReview({ roundId }: { roundId?: string }) {
+function firstSentence(value: string) {
+  return value.trim().split(/(?<=[.!?])\s+(?=[A-Z])/u, 1)[0];
+}
+
+function ReviewDetails({ review }: { review: Review }) {
+  return <details className="runner-review-details">
+    <summary>Review details</summary>
+    {review.summary && <p>{review.summary}</p>}
+    {skillOrder.map(skill => {
+      const result = review.skills.find(entry => entry.skill === skill);
+      return result && <section key={skill}>
+        <h3>{skills[skill]} · {result.score}/5</h3>
+        <p>{result.finding}</p>
+        <p><strong>Try next</strong> {result.next_step}</p>
+      </section>;
+    })}
+    {review.limitations.length > 0 && <>
+      <h3>Limitations</h3>
+      <ul>{review.limitations.map((limit, index) => <li key={index}>{limit}</li>)}</ul>
+    </>}
+  </details>;
+}
+
+function ReadyReview({ review }: { review: Review }) {
+  const [selection, setSelection] = useState<Skill>();
+  const results = skillOrder.flatMap(skill => review.skills.filter(entry => entry.skill === skill));
+  const recommended = results.reduce<SkillReview | undefined>(
+    (lowest, entry) => !lowest || entry.score < lowest.score ? entry : lowest, undefined,
+  );
+  const selected = results.find(entry => entry.skill === selection) ?? recommended;
+
+  if (review.status === 'insufficient_evidence' || (!selected && review.overall_score === null)) {
+    return <>
+      <section className="runner-review-card">
+        <h2>Insufficient evidence</h2>
+        <p>{review.summary || 'There was too little usable discussion evidence to give a score.'}</p>
+        <p><strong>Try next</strong> In your next discussion, make one clear point and support it with an example.</p>
+      </section>
+      {review.limitations.length > 0 && <ReviewDetails review={review} />}
+    </>;
+  }
+
+  return <>
+    <div className="runner-review-grid">
+      <section className="runner-review-card">
+        <div className="runner-review-chart-heading">
+          <h2>Skill scores</h2>
+          {review.overall_score !== null && <span>Overall <strong>{review.overall_score}/5</strong></span>}
+        </div>
+        <div className="runner-review-row runner-review-axis" aria-hidden="true">
+          <span />
+          <span className="runner-review-scale">{scale.map(value => <span key={value}>{value}</span>)}</span>
+          <span />
+        </div>
+        {skillOrder.map(skill => {
+          const result = results.find(entry => entry.skill === skill);
+          const dots = <span className="runner-review-scale" aria-hidden="true">
+            {scale.map(value => <span key={value} className={value === result?.score ? 'is-score' : ''} />)}
+          </span>;
+          return result ? <button key={skill} type="button" className="runner-review-row"
+            aria-pressed={skill === selected?.skill} aria-controls="runner-review-practice"
+            onClick={() => setSelection(skill)}>
+            <span>{skills[skill]}</span>{dots}<strong>{result.score}/5</strong>
+          </button> : <div key={skill} className="runner-review-row">
+            <span>{skills[skill]}</span>{dots}<span>—<span className="runner-review-sr"> Unavailable</span></span>
+          </div>;
+        })}
+      </section>
+      <section className="runner-review-card runner-review-practice" id="runner-review-practice" aria-live="polite">
+        <h2>Next practice</h2>
+        {selected ? <>
+          <h3>{skills[selected.skill]}</h3>
+          <p>{firstSentence(selected.finding)}</p>
+          <p><strong>Try next</strong> {selected.next_step}</p>
+        </> : <p>No skill coaching is available for this review.</p>}
+      </section>
+    </div>
+    {review.summary && review.summary.length <= 150 && <p className="runner-review-summary">{review.summary}</p>}
+    <ReviewDetails review={review} />
+  </>;
+}
+
+type ReviewProps = { roundId?: string };
+
+export default function RunnerReview(props: ReviewProps) {
+  const { user } = usePlatform();
+  return <ReviewScreen key={JSON.stringify([user?.uid, props.roundId])} {...props} />;
+}
+
+function ReviewScreen({ roundId }: ReviewProps) {
   const { request } = usePlatform();
-  const [state, setState] = useState<ReviewState>({ status: 'pending' });
+  const [state, setState] = useState<ReviewState>({ status: 'loading' });
   const [retry, setRetry] = useState(0);
+  const region = useRef<HTMLElement>(null);
+
+  useEffect(() => { region.current?.focus(); }, []);
   useEffect(() => {
     const controller = new AbortController();
     let next: ReturnType<typeof setTimeout>;
@@ -28,10 +134,18 @@ export default function RunnerReview({ roundId }: { roundId?: string }) {
           signal: controller.signal,
         });
         if (!response.ok) throw new Error('Review request failed');
-        const result = await response.json() as ReviewState;
+        const result = await response.json() as ReviewResponse;
         if (controller.signal.aborted) return;
-        setState(result);
-        if (result.status === 'pending') next = setTimeout(poll, 4000);
+        if (result.status === 'ready') {
+          setState(result.review ? { status: 'ready', review: result.review } : { status: 'unavailable' });
+        } else if (result.status === 'pending') {
+          setState(result);
+          next = setTimeout(poll, 4000);
+        } else if (Object.prototype.hasOwnProperty.call(terminalMessages, result.status)) {
+          setState(result);
+        } else {
+          setState({ status: 'error' });
+        }
       } catch {
         if (!controller.signal.aborted) setState({ status: 'error' });
       }
@@ -40,26 +154,28 @@ export default function RunnerReview({ roundId }: { roundId?: string }) {
     return () => { controller.abort(); clearTimeout(next); };
   }, [request, roundId, retry]);
 
-  if (state.status === 'ready') return <>
-    <p>{state.review.summary}</p>
-    {state.review.overall_score !== null && <p>Overall score {state.review.overall_score}/5</p>}
-    {state.review.skills.map(skill => <section key={skill.skill}>
-      <h2>{skills[skill.skill]} {skill.score}/5</h2>
-      <p>{skill.finding}</p>
-      <p>{skill.next_step}</p>
-    </section>)}
-    {state.review.limitations.map((limit, index) => <p key={index}>{limit}</p>)}
-  </>;
-  if (state.status === 'error') return <>
-    <p role="alert">Could not load your review.</p>
-    <button onClick={() => setRetry(value => value + 1)}>Retry</button>
-  </>;
-  const message = {
-    pending: 'Preparing your review…',
-    uncertain: 'The review could not be confirmed. Contact the Spectakles team.',
-    failed: 'A review could not be produced for this round.',
-    expired: 'The evidence expired before a review could be produced.',
-    unavailable: 'No review is available for this round.',
-  }[state.status];
-  return <p role="status">{message}</p>;
+  const stagesVisible = state.status === 'pending' || (state.status === 'loading' && !!roundId);
+  const status = state.status === 'ready'
+    ? state.review.overall_score === null && state.review.skills.length === 0
+      ? 'Review available. Insufficient evidence to score.' : 'Your review is ready.'
+    : stagesVisible ? 'Discussion complete. Preparing your review.'
+      : state.status === 'loading' ? 'Loading your review…'
+        : state.status === 'error' || state.status === 'pending' ? '' : terminalMessages[state.status];
+
+  return <section className="runner-review" ref={region} tabIndex={-1} aria-label="Discussion review">
+    <p role="status" className={stagesVisible || state.status === 'ready' ? 'runner-review-sr' : undefined}>{status}</p>
+    {stagesVisible && <ol className="runner-review-stages">
+      <li><span aria-hidden="true">✓</span> Discussion complete</li>
+      <li><span aria-hidden="true">…</span> Preparing your review</li>
+    </ol>}
+    {state.status === 'ready' && <ReadyReview review={state.review} />}
+    {state.status === 'error' && <>
+      <p role="alert">Could not load your review.</p>
+      <button type="button" onClick={() => {
+        region.current?.focus();
+        setState({ status: 'loading' });
+        setRetry(value => value + 1);
+      }}>Retry</button>
+    </>}
+  </section>;
 }

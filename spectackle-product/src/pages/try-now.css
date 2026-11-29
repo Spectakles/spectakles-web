@@ -37,3 +37,131 @@
 .try-now-live-room .meet-topic-copy { align-self: center; }
 .try-now-live-room .meet-timer { background: #242c25; color: #f4f6ec; }
 .try-now-live-room .meet-stage { margin-bottom: 1.5rem; color: #f4f6ec; }
+
+.try-now:has(.runner-review) { max-width: 67rem; }
+.runner-review { color: #242c25; }
+.runner-review h2 { font-size: 1.2rem; font-weight: 650; }
+.runner-review h3 { font-size: 1rem; font-weight: 650; }
+.runner-review :is(button, summary):focus-visible {
+  outline: 3px solid #356c53;
+  outline-offset: 3px;
+}
+.runner-review-grid {
+  display: grid;
+  clear: both;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 1rem;
+}
+.runner-review-card {
+  box-sizing: border-box;
+  border: 1px solid #d6ded3;
+  border-radius: 0.85rem;
+  background: #fcfdfa;
+  padding: clamp(0.75rem, 3vw, 1.5rem);
+  overflow-wrap: anywhere;
+}
+.runner-review-card p:last-child { margin-bottom: 0; }
+.runner-review-chart-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.35rem 0.75rem;
+}
+.runner-review-chart-heading > span {
+  color: #405045;
+  font-size: 0.9rem;
+}
+.runner-review .runner-review-row {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(6.25rem, 1fr) minmax(0, 1.15fr) 2.1rem;
+  align-items: center;
+  gap: 0.35rem;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.35rem 0.4rem;
+  border: 1px solid transparent;
+  border-radius: 0.4rem;
+  background: transparent;
+  color: inherit;
+  font-size: 0.875rem;
+  text-align: left;
+}
+.runner-review-row > :last-child { text-align: right; font-variant-numeric: tabular-nums; }
+.runner-review button.runner-review-row:hover { background: #f0f4ee; }
+.runner-review button.runner-review-row[aria-pressed="true"] {
+  border-color: #6c8c78;
+  background: #e7f1e7;
+  font-weight: 650;
+}
+.runner-review .runner-review-axis {
+  min-height: 1.85rem;
+  margin-top: 0.45rem;
+  color: #405045;
+  font-size: 0.75rem;
+}
+.runner-review-scale {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  justify-items: center;
+  align-items: center;
+}
+.runner-review-row:not(.runner-review-axis) .runner-review-scale > span {
+  width: 0.35rem;
+  height: 0.35rem;
+  border-radius: 50%;
+  background: #78867a;
+}
+.runner-review-row .runner-review-scale > span.is-score {
+  width: 0.7rem;
+  height: 0.7rem;
+  background: #26543d;
+}
+.runner-review-practice { background: #eff5ec; }
+.runner-review-practice h3 {
+  margin: 0.5rem 0 0.75rem;
+  color: #26543d;
+}
+.runner-review-practice p > strong { display: block; margin-bottom: 0.2rem; }
+.runner-review .runner-review-summary { margin: 1rem 0 0; }
+.runner-review-details {
+  margin-top: 1rem;
+  border-block: 1px solid #d6ded3;
+  overflow-wrap: anywhere;
+}
+.runner-review-details summary {
+  padding: 0.85rem 0.35rem;
+  cursor: pointer;
+  font-weight: 650;
+}
+.runner-review-details h3 { margin-bottom: 0.3rem; }
+.runner-review-details ul { list-style: disc; padding: 0 0 1rem 1.4rem; }
+.runner-review-stages {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.75rem 0;
+}
+.runner-review-stages li { display: flex; align-items: center; gap: 0.65rem; }
+.runner-review-stages li span {
+  display: inline-grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 50%;
+  background: #e7f1e7;
+}
+.runner-review + button { margin-top: 1.25rem; }
+.runner-review .runner-review-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+@media (max-width: 46rem) {
+  .runner-review-grid { grid-template-columns: minmax(0, 1fr); }
+}

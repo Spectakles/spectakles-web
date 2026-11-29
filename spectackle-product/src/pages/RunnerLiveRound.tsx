@@ -207,12 +207,14 @@ export default function RunnerLiveRound({ entry, onLeave, resuming = false }: {
     <h1>Discussion interrupted</h1><p role="alert">{failure}</p>
     <button onClick={() => void leave()}>Back to Try Now</button>
   </>;
+  if (outcome === 'completed') return <>
+    <h1>{platform.status?.runner_recovery ? 'Evaluation' : 'Discussion complete'}</h1>
+    {platform.status?.runner_recovery && <RunnerReview roundId={entry.roundId} />}
+    <button onClick={onLeave}>Back to Try Now</button>
+  </>;
   if (outcome) return <>
-    <h1>{outcome === 'completed' ? 'Evaluation' : 'Discussion ended'}</h1>
-    {outcome === 'completed' && platform.status?.runner_recovery
-      ? <RunnerReview roundId={entry.roundId} />
-      : <p role="status">{outcome === 'completed' ? 'Round ended.'
-          : outcome === 'cancelled_before_start' ? 'Preparation cancelled.' : 'The round ended early.'}</p>}
+    <h1>Discussion ended</h1>
+    <p role="status">{outcome === 'cancelled_before_start' ? 'Preparation cancelled.' : 'The round ended early.'}</p>
     <button onClick={onLeave}>Back to Try Now</button>
   </>;
   if (!round) return <>
