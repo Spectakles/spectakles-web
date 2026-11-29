@@ -1,7 +1,6 @@
 import { useEffect, lazy, Suspense } from "react";
 import {
   BrowserRouter,
-  Link,
   Navigate,
   Outlet,
   Route,
@@ -10,15 +9,12 @@ import {
 } from "react-router-dom";
 import Layout from "./components/Layout";
 import Home from "./pages/Home";
+import AsciiWavesBackground from "./components/AsciiWavesBackground";
 import { usePlatform } from "./platform/context";
 import AnalyticsTracker from "./components/AnalyticsTracker";
-import { usePageMeta } from "./marketing/usePageMeta";
 
 const About = lazy(() => import("./pages/About"));
 const FAQ = lazy(() => import("./pages/FAQ"));
-const Institutions = lazy(() => import("./pages/Institutions"));
-const Experience = lazy(() => import("./pages/Experience"));
-const Contact = lazy(() => import("./pages/Contact"));
 const ProductLayout = lazy(() => import("./platform/ProductLayout"));
 const Workspace = lazy(() => import("./pages/Workspace"));
 const InstitutionAdmin = lazy(() => import("./pages/InstitutionAdmin"));
@@ -36,9 +32,12 @@ function ScrollToTop() {
 }
 function MarketingLayout() {
   return (
-    <Layout>
-      <Outlet />
-    </Layout>
+    <>
+      <AsciiWavesBackground />
+      <Layout>
+        <Outlet />
+      </Layout>
+    </>
   );
 }
 function GDRoute() {
@@ -49,34 +48,6 @@ function GDRoute() {
   if (platform.status?.enabled && !platform.user)
     return <Navigate to="/workspace" replace />;
   return <GD key={platform.user?.uid || "local"} />;
-}
-function NotFound() {
-  usePageMeta(
-    "Page not found — Spectakles",
-    "Return to the Spectakles public website or explore the group-discussion experience.",
-    true,
-  );
-  return (
-    <section className="mkt-wrap mkt-subhero">
-      <p className="mkt-kicker">PAGE NOT FOUND</p>
-      <h1>
-        Let’s get you
-        <br />
-        <em>back to the room.</em>
-      </h1>
-      <p className="mkt-lead">
-        That page isn’t here. Explore the experience or return to the homepage.
-      </p>
-      <div className="mkt-actions" style={{ marginTop: 25 }}>
-        <Link className="mkt-button" to="/">
-          Go to homepage
-        </Link>
-        <Link className="mkt-text-link" to="/experience">
-          Explore the experience →
-        </Link>
-      </div>
-    </section>
-  );
 }
 export default function App() {
   return (
@@ -93,17 +64,8 @@ export default function App() {
         <Routes>
           <Route element={<MarketingLayout />}>
             <Route path="/" element={<Home />} />
-            <Route path="/experience" element={<Experience />} />
-            <Route path="/institutions" element={<Institutions />} />
-            <Route path="/contact" element={<Contact />} />
             <Route path="/about" element={<About />} />
             <Route path="/faq" element={<FAQ />} />
-            <Route
-              path="/pricing"
-              element={<Navigate to="/institutions" replace />}
-            />
-            <Route path="/impact" element={<Navigate to="/about" replace />} />
-            <Route path="*" element={<NotFound />} />
           </Route>
           <Route element={<ProductLayout />}>
             <Route path="/workspace" element={<Workspace />} />
