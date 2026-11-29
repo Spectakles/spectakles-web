@@ -63,19 +63,21 @@ export default function RunnerLiveRound({ entry, onLeave, resuming = false }: {
   const media = useRef<MicrophoneTest | null>(null);
   const socket = useRef<NativeLive | null>(null);
   const endingTimer = useRef<ReturnType<typeof setTimeout>>();
+  const clockTimer = useRef<ReturnType<typeof setInterval>>();
   const mounted = useRef(false);
   const stopping = useRef(false);
 
   const cleanup = () => {
     stopping.current = true;
     clearTimeout(endingTimer.current);
+    clearInterval(clockTimer.current);
     void media.current?.stop();
     void socket.current?.close(false);
   };
   useEffect(() => {
     mounted.current = true;
-    const timer = setInterval(() => tick(value => value + 1), 250);
-    return () => { mounted.current = false; clearInterval(timer); cleanup(); };
+    clockTimer.current = setInterval(() => tick(value => value + 1), 250);
+    return () => { mounted.current = false; cleanup(); };
   }, []);
 
   const failed = (message: string) => {
