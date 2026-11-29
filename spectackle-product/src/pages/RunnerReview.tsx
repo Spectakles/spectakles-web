@@ -9,12 +9,22 @@ const skillOrder = Object.keys(skills) as Skill[];
 const scale = [1, 2, 3, 4, 5];
 
 type SkillReview = { skill: Skill; score: number; finding: string; next_step: string };
+type Moment = {
+  id: string;
+  panelist: string;
+  panel_summary: string;
+  learner_summary: string;
+  suggested_reply: string;
+  why: string;
+  follow_up_summary?: string;
+};
 type Review = {
   status?: 'scored' | 'insufficient_evidence';
   summary: string;
   overall_score: number | null;
   skills: SkillReview[];
   limitations: string[];
+  moments?: Moment[];
 };
 const terminalMessages = {
   uncertain: 'We couldn’t confirm your review. Contact the Spectakles team for help.',
@@ -24,11 +34,11 @@ const terminalMessages = {
 };
 type TranscriptInfo = { round_id: string; status: 'available' | 'partial' | 'expired' };
 type ReviewResponse = (
-  | { status: 'ready'; review: Review | null }
+  | { status: 'ready'; review: Review | null; round_id?: string }
   | { status: 'pending' | keyof typeof terminalMessages }
 ) & { transcript?: TranscriptInfo };
 type ReviewState = (
-  | { status: 'ready'; review: Review }
+  | { status: 'ready'; review: Review; round_id?: string }
   | { status: 'loading' | 'pending' | 'error' | keyof typeof terminalMessages }
 ) & { transcript?: TranscriptInfo };
 
@@ -55,7 +65,54 @@ function ReviewDetails({ review }: { review: Review }) {
   </details>;
 }
 
-function ReadyReview({ review }: { review: Review }) {
+function MomentEvidence({ roundId, momentId }: { roundId: string; momentId: string }) {
+  const { request } = usePlatform();
+  const [result, setResult] = useState<{ turns: { speaker: string; text: string }[] } | 'unavailable' | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    void (async () => {
+      try {
+        const path = `/api/runner/reviews/${encodeURIComponent(roundId)}/moments/${encodeURIComponent(momentId)}`;
+        const response = await request(path, { signal: controller.signal });
+        if (!response.ok) throw new Error('Exchange evidence is unavailable');
+        const evidence = await response.json() as { turns: { speaker: string; text: string }[] };
+        if (!controller.signal.aborted) setResult(evidence);
+      } catch {
+        if (!controller.signal.aborted) setResult('unavailable');
+      }
+    })();
+    return () => controller.abort();
+  }, [request, roundId, momentId]);
+
+  if (!result) return <p role="status">Loading exchange evidence…</p>;
+  if (result === 'unavailable') return <p role="status">Exchange evidence is unavailable.</p>;
+  return <dl className="runner-moment-excerpts">
+    {result.turns.map((turn, index) => <div key={index}>
+      <dt>{turn.speaker}</dt>
+      <dd>{turn.text}</dd>
+    </div>)}
+  </dl>;
+}
+
+function MomentCard({ roundId, moment }: { roundId: string; moment: Moment }) {
+  const [expanded, setExpanded] = useState(false);
+  return <li className="runner-review-card runner-moment">
+    <p><strong>{moment.panelist}</strong> {moment.panel_summary}</p>
+    <p><strong>You</strong> {moment.learner_summary}</p>
+    {moment.follow_up_summary && <p><strong>What happened next</strong> {moment.follow_up_summary}</p>}
+    <div className="runner-moment-suggestion">
+      <h3>What you could say</h3>
+      <blockquote>{moment.suggested_reply}</blockquote>
+      <p>{moment.why}</p>
+    </div>
+    <details onToggle={event => setExpanded(event.currentTarget.open)}>
+      <summary>View exchange evidence</summary>
+      {expanded && <MomentEvidence roundId={roundId} momentId={moment.id} />}
+    </details>
+  </li>;
+}
+
+function ReadyReview({ review, roundId }: { review: Review; roundId?: string }) {
   const [selection, setSelection] = useState<Skill>();
   const results = skillOrder.flatMap(skill => review.skills.filter(entry => entry.skill === skill));
   const recommended = results.reduce<SkillReview | undefined>(
@@ -110,6 +167,12 @@ function ReadyReview({ review }: { review: Review }) {
       </section>
     </div>
     {review.summary && review.summary.length <= 150 && <p className="runner-review-summary">{review.summary}</p>}
+    {roundId && !!review.moments?.length && <section className="runner-review-moments">
+      <h2>Key moments</h2>
+      <ol role="list">
+        {review.moments.map(moment => <MomentCard key={moment.id} roundId={roundId} moment={moment} />)}
+      </ol>
+    </section>}
     <ReviewDetails review={review} />
   </>;
 }
@@ -226,7 +289,7 @@ function ReviewScreen({ roundId }: ReviewProps) {
       <li><span aria-hidden="true">✓</span> Discussion complete</li>
       <li><span aria-hidden="true">…</span> Preparing your review</li>
     </ol>}
-    {state.status === 'ready' && <ReadyReview review={state.review} />}
+    {state.status === 'ready' && <ReadyReview key={state.round_id} review={state.review} roundId={state.round_id} />}
     {state.status === 'error' && <>
       <p role="alert">Could not load your review.</p>
       <button type="button" onClick={() => {

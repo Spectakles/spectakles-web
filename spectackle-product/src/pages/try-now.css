@@ -171,3 +171,18 @@
 .runner-review .runner-review-transcript button { background: transparent; color: inherit; }
 .runner-review .runner-review-transcript button:hover { background: #e7f1e7; }
 .runner-review-transcript button + [role="alert"] { margin-top: 0.5rem; }
+
+.runner-review-moments { margin-top: 1.25rem; }
+.runner-review-moments ol { display: grid; gap: 0.75rem; margin-top: 0.6rem; padding: 0; list-style: none; }
+.runner-moment > p { margin-bottom: 0.5rem; }
+.runner-moment-suggestion {
+  margin-top: 0.85rem;
+  padding: 0.75rem 0.9rem;
+  border-inline-start: 3px solid #6c8c78;
+  background: #eff5ec;
+}
+.runner-moment blockquote { margin: 0.4rem 0; }
+.runner-moment summary { margin-top: 0.5rem; padding: 0.5rem 0; cursor: pointer; }
+.runner-moment-excerpts { display: grid; gap: 0.5rem; margin-top: 0.4rem; }
+.runner-moment-excerpts dt { font-weight: 650; }
+.runner-moment-excerpts dd { margin: 0; }
