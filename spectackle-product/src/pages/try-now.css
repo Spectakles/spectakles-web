@@ -165,3 +165,9 @@
 @media (max-width: 46rem) {
   .runner-review-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+.runner-review-transcript { margin-top: 1rem; }
+.runner-review-transcript p { margin-bottom: 0.5rem; }
+.runner-review .runner-review-transcript button { background: transparent; color: inherit; }
+.runner-review .runner-review-transcript button:hover { background: #e7f1e7; }
+.runner-review-transcript button + [role="alert"] { margin-top: 0.5rem; }

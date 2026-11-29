@@ -22,12 +22,15 @@ const terminalMessages = {
   expired: 'The discussion evidence expired before a review could be prepared.',
   unavailable: 'No review is available for this discussion.',
 };
-type ReviewResponse =
+type TranscriptInfo = { round_id: string; status: 'available' | 'partial' | 'expired' };
+type ReviewResponse = (
   | { status: 'ready'; review: Review | null }
-  | { status: 'pending' | keyof typeof terminalMessages };
-type ReviewState =
+  | { status: 'pending' | keyof typeof terminalMessages }
+) & { transcript?: TranscriptInfo };
+type ReviewState = (
   | { status: 'ready'; review: Review }
-  | { status: 'loading' | 'pending' | 'error' | keyof typeof terminalMessages };
+  | { status: 'loading' | 'pending' | 'error' | keyof typeof terminalMessages }
+) & { transcript?: TranscriptInfo };
 
 function firstSentence(value: string) {
   return value.trim().split(/(?<=[.!?])\s+(?=[A-Z])/u, 1)[0];
@@ -111,6 +114,60 @@ function ReadyReview({ review }: { review: Review }) {
   </>;
 }
 
+function TranscriptDownload({ transcript }: { transcript?: TranscriptInfo }) {
+  const { request } = usePlatform();
+  const [activity, setActivity] = useState<'idle' | 'downloading' | 'error' | 'expired' | 'unavailable'>('idle');
+  const pending = useRef<AbortController>();
+  useEffect(() => () => pending.current?.abort(), []);
+
+  const download = async (roundId: string) => {
+    if (pending.current) return;
+    const controller = new AbortController();
+    pending.current = controller;
+    setActivity('downloading');
+    try {
+      const response = await request(`/api/runner/rounds/${encodeURIComponent(roundId)}/transcript`, {
+        signal: controller.signal,
+      });
+      if (controller.signal.aborted) return;
+      if (response.status === 410 || response.status === 404) {
+        setActivity(response.status === 410 ? 'expired' : 'unavailable');
+        return;
+      }
+      if (!response.ok || !response.headers.get('Content-Type')?.startsWith('text/plain')) {
+        throw new Error('Transcript request failed');
+      }
+      const file = await response.blob();
+      if (controller.signal.aborted) return;
+      const url = URL.createObjectURL(file);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'spectakles-discussion-transcript.txt';
+      try { link.click(); }
+      finally { setTimeout(() => URL.revokeObjectURL(url), 1000); }
+      setActivity('idle');
+    } catch {
+      if (!controller.signal.aborted) setActivity('error');
+    } finally {
+      pending.current = undefined;
+    }
+  };
+
+  if (transcript?.status === 'expired' || activity === 'expired') {
+    return <p className="runner-review-transcript" role="status">Transcript expired.</p>;
+  }
+  if (!transcript || activity === 'unavailable') {
+    return <p className="runner-review-transcript" role="status">Transcript unavailable.</p>;
+  }
+  return <div className="runner-review-transcript">
+    {transcript.status === 'partial' && <p>Partial transcript. Some speech may be missing.</p>}
+    <button type="button" disabled={activity === 'downloading'} onClick={() => void download(transcript.round_id)}>
+      {activity === 'downloading' ? 'Downloading…' : 'Download transcript'}
+    </button>
+    {activity === 'error' && <p role="alert">Could not download your transcript. Try again.</p>}
+  </div>;
+}
+
 type ReviewProps = { roundId?: string };
 
 export default function RunnerReview(props: ReviewProps) {
@@ -137,17 +194,18 @@ function ReviewScreen({ roundId }: ReviewProps) {
         const result = await response.json() as ReviewResponse;
         if (controller.signal.aborted) return;
         if (result.status === 'ready') {
-          setState(result.review ? { status: 'ready', review: result.review } : { status: 'unavailable' });
+          setState(result.review ? { ...result, review: result.review }
+            : { status: 'unavailable', transcript: result.transcript });
         } else if (result.status === 'pending') {
           setState(result);
           next = setTimeout(poll, 4000);
         } else if (Object.prototype.hasOwnProperty.call(terminalMessages, result.status)) {
           setState(result);
         } else {
-          setState({ status: 'error' });
+          setState(previous => ({ status: 'error', transcript: previous.transcript }));
         }
       } catch {
-        if (!controller.signal.aborted) setState({ status: 'error' });
+        if (!controller.signal.aborted) setState(previous => ({ status: 'error', transcript: previous.transcript }));
       }
     };
     void poll();
@@ -173,9 +231,11 @@ function ReviewScreen({ roundId }: ReviewProps) {
       <p role="alert">Could not load your review.</p>
       <button type="button" onClick={() => {
         region.current?.focus();
-        setState({ status: 'loading' });
+        setState(previous => ({ status: 'loading', transcript: previous.transcript }));
         setRetry(value => value + 1);
       }}>Retry</button>
     </>}
+    {(state.transcript || (state.status !== 'loading' && state.status !== 'error')) &&
+      <TranscriptDownload key={state.transcript?.round_id} transcript={state.transcript} />}
   </section>;
 }
