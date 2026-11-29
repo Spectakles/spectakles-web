@@ -193,112 +193,16 @@
   color: #526055;
 }
 
-.pgd-hero-right-col {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 12px;
-}
-
-.pgd-user-score-box {
-  display: inline-flex;
-  align-items: center;
-  gap: 12px;
-  background: #ffffff;
-  border: 1px solid #dcfce7;
-  border-radius: 14px;
-  padding: 8px 16px 8px 10px;
-  box-shadow: 0 4px 14px rgba(35, 116, 66, 0.06);
-}
-
-.pgd-score-ring-wrap {
-  position: relative;
-  width: 48px;
-  height: 48px;
-  flex-shrink: 0;
-}
-
-.pgd-score-ring-svg {
-  width: 100%;
-  height: 100%;
-  transform: rotate(-90deg);
-}
-
-.pgd-score-ring-bg {
-  fill: none;
-  stroke: #f1f5f9;
-  stroke-width: 4.5;
-}
-
-.pgd-score-ring-meter {
-  fill: none;
-  stroke: #237442;
-  stroke-width: 4.5;
-  stroke-linecap: round;
-  transition: stroke-dasharray 0.5s ease;
-}
-
-.pgd-score-inside {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  line-height: 1;
-}
-
-.pgd-score-value {
-  font-family: "Space Grotesk", sans-serif;
-  font-size: 14.5px;
-  font-weight: 800;
-  color: #166534;
-}
-
-.pgd-score-scale {
-  font-size: 8.5px;
-  color: #94a3b8;
-  font-weight: 700;
-}
-
-.pgd-score-details {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.pgd-score-label {
-  font-size: 9px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  color: #64748b;
-  text-transform: uppercase;
-}
-
-.pgd-score-grade {
-  font-family: "Space Grotesk", sans-serif;
-  font-size: 14px;
-  font-weight: 700;
-  color: #1a2e1f;
-}
-
-.pgd-score-note {
-  font-size: 11px;
-  color: #64748b;
-}
-
 .pgd-hero-participants {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 6px;
+  gap: 8px;
 }
 
 @media (max-width: 768px) {
-  .pgd-hero-right-col,
   .pgd-hero-participants {
     align-items: flex-start;
-    width: 100%;
   }
 }
 
@@ -842,6 +746,178 @@
   display: flex;
   flex-direction: column;
   gap: 16px;
+}
+
+/* --- Total GD Score Showcase Card (Above the 4 Individual Scores) --- */
+.pgd-total-score-showcase {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 24px;
+  background: linear-gradient(135deg, #ffffff 0%, #f4f9f4 100%);
+  border: 1px solid #dcfce7;
+  border-radius: 20px;
+  padding: 22px 28px;
+  box-shadow: 0 4px 20px rgba(35, 116, 66, 0.06);
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.pgd-total-score-showcase:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 28px rgba(35, 116, 66, 0.1);
+}
+
+.pgd-total-score-main {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+
+.pgd-total-score-ring-wrap {
+  position: relative;
+  width: 76px;
+  height: 76px;
+  flex-shrink: 0;
+}
+
+.pgd-total-score-ring-svg {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+
+.pgd-total-score-ring-bg {
+  fill: none;
+  stroke: #e2e8f0;
+  stroke-width: 4.5;
+}
+
+.pgd-total-score-ring-meter {
+  fill: none;
+  stroke: #237442;
+  stroke-width: 4.5;
+  stroke-linecap: round;
+  transition: stroke-dasharray 0.6s ease;
+}
+
+.pgd-total-score-inside {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+.pgd-total-score-num {
+  font-family: "Space Grotesk", sans-serif;
+  font-size: 23px;
+  font-weight: 800;
+  color: #166534;
+  letter-spacing: -0.02em;
+}
+
+.pgd-total-score-denom {
+  font-size: 10px;
+  font-weight: 700;
+  color: #64748b;
+  margin-top: 2px;
+}
+
+.pgd-total-score-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.pgd-total-score-badge-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pgd-total-score-pill {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #237442;
+  color: #ffffff;
+  letter-spacing: 0.02em;
+}
+
+.pgd-total-score-percent {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #166534;
+}
+
+.pgd-total-score-heading {
+  margin: 2px 0 0;
+  font-family: "Space Grotesk", sans-serif;
+  font-size: 22px;
+  font-weight: 700;
+  color: #1a2e1f;
+  letter-spacing: -0.02em;
+}
+
+.pgd-total-score-subtext {
+  margin: 0;
+  font-size: 13.5px;
+  color: #526055;
+  line-height: 1.45;
+  max-width: 520px;
+}
+
+.pgd-total-score-indicators {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 12px 20px;
+  flex-shrink: 0;
+}
+
+.pgd-indicator-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.pgd-indicator-val {
+  font-family: "Space Grotesk", sans-serif;
+  font-size: 17px;
+  font-weight: 700;
+  color: #166534;
+}
+
+.pgd-indicator-lbl {
+  font-size: 10.5px;
+  color: #64748b;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.pgd-indicator-divider {
+  width: 1px;
+  height: 28px;
+  background: #e2e8f0;
+}
+
+@media (max-width: 900px) {
+  .pgd-total-score-showcase {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .pgd-total-score-indicators {
+    width: 100%;
+    justify-content: space-around;
+  }
 }
 
 .pgd-section-heading-row {

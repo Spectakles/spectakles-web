@@ -202,8 +202,8 @@ export default function PostGDScreen({
     ];
   }, [evaluation]);
 
-  // Combined score for the user only
-  const combinedScore = useMemo(() => {
+  // Total GD score for the user only
+  const totalScore = useMemo(() => {
     const total = pillars.reduce((acc, p) => acc + p.score, 0);
     return Number((total / pillars.length).toFixed(1));
   }, [pillars]);
@@ -278,50 +278,23 @@ export default function PostGDScreen({
             </p>
           </div>
 
-          <div className="pgd-hero-right-col">
-            {/* Combined GD Score Card (for human user only) */}
-            <div className="pgd-user-score-box">
-              <div className="pgd-score-ring-wrap">
-                <svg className="pgd-score-ring-svg" viewBox="0 0 42 42">
-                  <circle className="pgd-score-ring-bg" cx="21" cy="21" r="17" />
-                  <circle
-                    className="pgd-score-ring-meter"
-                    cx="21"
-                    cy="21"
-                    r="17"
-                    strokeDasharray={`${Math.round((combinedScore / 5) * 106.8)} 106.8`}
-                  />
-                </svg>
-                <div className="pgd-score-inside">
-                  <span className="pgd-score-value">{combinedScore.toFixed(1)}</span>
-                  <span className="pgd-score-scale">/ 5</span>
-                </div>
-              </div>
-              <div className="pgd-score-details">
-                <span className="pgd-score-label">YOUR GD SCORE</span>
-                <strong className="pgd-score-grade">Strong Contributor</strong>
-                <span className="pgd-score-note">Combined across 4 pillars</span>
-              </div>
-            </div>
-
-            <div className="pgd-hero-participants">
-              <span className="pgd-panel-badge-label">Active Panelists:</span>
-              <div className="pgd-hero-avatar-stack">
-                {participants.map((p) => {
-                  const isUser = p.id === 'user';
-                  return (
-                    <div
-                      key={p.id}
-                      className={`pgd-hero-avatar-chip ${isUser ? 'is-user-chip' : ''}`}
-                      title={`${p.name} (${p.role})`}
-                    >
-                      {!isUser && <img src={portraitFor(p.id)} alt={p.name} />}
-                      {isUser && <span className="pgd-you-bubble">You</span>}
-                      <span className="pgd-chip-name">{isUser ? p.name.replace(/\s*\(You\)/i, '') : p.name}</span>
-                    </div>
-                  );
-                })}
-              </div>
+          <div className="pgd-hero-participants">
+            <span className="pgd-panel-badge-label">Active Panelists:</span>
+            <div className="pgd-hero-avatar-stack">
+              {participants.map((p) => {
+                const isUser = p.id === 'user';
+                return (
+                  <div
+                    key={p.id}
+                    className={`pgd-hero-avatar-chip ${isUser ? 'is-user-chip' : ''}`}
+                    title={`${p.name} (${p.role})`}
+                  >
+                    {!isUser && <img src={portraitFor(p.id)} alt={p.name} />}
+                    {isUser && <span className="pgd-you-bubble">You</span>}
+                    <span className="pgd-chip-name">{isUser ? p.name.replace(/\s*\(You\)/i, '') : p.name}</span>
+                  </div>
+                );
+              })}
             </div>
           </div>
         </section>
@@ -595,14 +568,59 @@ export default function PostGDScreen({
           </article>
         </section>
 
-        {/* --- Bento Row 3: 4 Core GD Competency Pillars (from evaluation.py & runner_review.py) --- */}
+        {/* --- Bento Row 3: 4 Core GD Competency Pillars --- */}
         <section className="pgd-pillars-section">
+          {/* Prominent Total GD Score Showcase - Placed right above the 4 individual scores */}
+          <div className="pgd-total-score-showcase">
+            <div className="pgd-total-score-main">
+              <div className="pgd-total-score-ring-wrap">
+                <svg className="pgd-total-score-ring-svg" viewBox="0 0 42 42">
+                  <circle className="pgd-total-score-ring-bg" cx="21" cy="21" r="17" />
+                  <circle
+                    className="pgd-total-score-ring-meter"
+                    cx="21"
+                    cy="21"
+                    r="17"
+                    strokeDasharray={`${Math.round((totalScore / 5) * 106.8)} 106.8`}
+                  />
+                </svg>
+                <div className="pgd-total-score-inside">
+                  <span className="pgd-total-score-num">{totalScore.toFixed(1)}</span>
+                  <span className="pgd-total-score-denom">/ 5.0</span>
+                </div>
+              </div>
+
+              <div className="pgd-total-score-copy">
+                <div className="pgd-total-score-badge-row">
+                  <span className="pgd-total-score-pill">Strong Contributor</span>
+                  <span className="pgd-total-score-percent">{Math.round((totalScore / 5) * 100)}% Performance Rating</span>
+                </div>
+                <h3 className="pgd-total-score-heading">Total GD Score</h3>
+                <p className="pgd-total-score-subtext">
+                  Your overall performance across topic relevance, logical reasoning, collaboration, and speaking delivery.
+                </p>
+              </div>
+            </div>
+
+            <div className="pgd-total-score-indicators">
+              <div className="pgd-indicator-item">
+                <span className="pgd-indicator-val">4 / 4</span>
+                <span className="pgd-indicator-lbl">Pillars Scored</span>
+              </div>
+              <div className="pgd-indicator-divider" />
+              <div className="pgd-indicator-item">
+                <span className="pgd-indicator-val">Top Tier</span>
+                <span className="pgd-indicator-lbl">Performance Level</span>
+              </div>
+            </div>
+          </div>
+
           <div className="pgd-section-heading-row">
             <div>
-              <span className="pgd-eyebrow">RUBRIC EVALUATION</span>
+              <span className="pgd-eyebrow">INDIVIDUAL SCORES</span>
               <h2 className="pgd-section-title">Core Discussion Competencies</h2>
             </div>
-            <span className="pgd-section-tag">Grounded in Live Dialogue</span>
+            <span className="pgd-section-tag">4 Evaluation Pillars</span>
           </div>
 
           <div className="pgd-pillars-grid">
